@@ -1,0 +1,43 @@
+from core.errors import DomainError
+
+
+def get(conn, trial_id, *, lock=False):
+    query = "SELECT * FROM fit_trials WHERE id=%s" + (" FOR UPDATE" if lock else "")
+    row = conn.execute(query, (trial_id,)).fetchone()
+    if row is None:
+        raise DomainError(404, "Fitting trial not found")
+    return row
+
+
+def active_for_lamp(conn, lamp_id):
+    return conn.execute(
+        "SELECT id FROM fit_trials WHERE lamp_id=%s AND state NOT IN ('paired','returned')",
+        (lamp_id,),
+    ).fetchone()
+
+
+def create(conn, lamp_id, spare_id, baseline_id, operator):
+    return conn.execute(
+        "INSERT INTO fit_trials(lamp_id,spare_id,baseline_id,operator_id) VALUES (%s,%s,%s,%s) RETURNING *",
+        (lamp_id, spare_id, baseline_id, operator),
+    ).fetchone()
+
+
+def change(conn, trial_id, state):
+    return conn.execute("UPDATE fit_trials SET state=%s WHERE id=%s RETURNING *", (state, trial_id)).fetchone()
+
+
+def recent_attempt(conn, trial_id):
+    return conn.execute(
+        "SELECT a.*,j.status AS job_status FROM fit_attempts a JOIN jobs j ON j.id=a.job_id "
+        "WHERE a.trial_id=%s ORDER BY a.id DESC LIMIT 1",
+        (trial_id,),
+    ).fetchone()
+
+
+def proof_list(conn, trial_id):
+    return conn.execute(
+        "SELECT id,attempt_id,witness_id,central_flux,outer_ratio,center_delta_cells,state,reason "
+        "FROM bench_witnesses WHERE trial_id=%s ORDER BY id",
+        (trial_id,),
+    ).fetchall()
