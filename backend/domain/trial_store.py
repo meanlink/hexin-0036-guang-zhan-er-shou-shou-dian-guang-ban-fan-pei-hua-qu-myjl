@@ -35,9 +35,20 @@ def recent_attempt(conn, trial_id):
     ).fetchone()
 
 
+def accepted_attempt(conn, trial_id):
+    return conn.execute(
+        "SELECT a.*,j.status AS job_status FROM fit_attempts a JOIN jobs j ON j.id=a.job_id "
+        "WHERE a.trial_id=%s AND a.state='accepted' ORDER BY a.id DESC LIMIT 1",
+        (trial_id,),
+    ).fetchone()
+
+
 def proof_list(conn, trial_id):
     return conn.execute(
-        "SELECT id,attempt_id,witness_id,central_flux,outer_ratio,center_delta_cells,state,reason "
-        "FROM bench_witnesses WHERE trial_id=%s ORDER BY id",
+        "SELECT w.id,w.attempt_id,w.job_id,w.witness_id,w.detent_deg,w.core_ratio,w.halo_ratio,w.leak_ratio,"
+        "w.relative_error,w.central_flux,w.outer_ratio,w.center_offset_cells,w.center_delta_cells,"
+        "w.state,w.reason,j.status AS job_status "
+        "FROM witness_exposures w LEFT JOIN jobs j ON j.id=w.job_id "
+        "WHERE w.trial_id=%s ORDER BY w.id",
         (trial_id,),
     ).fetchall()

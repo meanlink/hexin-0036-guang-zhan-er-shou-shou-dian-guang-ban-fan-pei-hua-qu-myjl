@@ -32,10 +32,16 @@ def read_attempt(attempt_id: int, _user=Depends(allow())):
         return projections.detail(conn, attempt_id)
 
 
-@router.post("/fit-trials/{trial_id}/witness", status_code=201)
+@router.post("/fit-trials/{trial_id}/witness", status_code=202)
 def witness_fitting(trial_id: int, body: CandidateInput, user=Depends(allow("admin"))):
     with transaction() as conn:
-        return witness.inspect(conn, trial_id, body, user["id"])
+        return witness.capture(conn, trial_id, body, user["id"])
+
+
+@router.get("/witnesses/{witness_id}")
+def read_witness(witness_id: int, _user=Depends(allow())):
+    with transaction() as conn:
+        return witness.detail(conn, witness_id)
 
 
 @router.post("/fit-trials/{trial_id}/return")

@@ -42,14 +42,18 @@ curl -fsS "$ORIGIN/lamps" -H "Authorization: Bearer $TOKEN"
 3. 09:12 预留 `CUP-24-B`。另一支灯尝试占用该序列号会被拦截；试装完成前可将原件退回。
 4. 09:25 试装拍摄 `cup-24b-detent-000.csv`，分量显示中心光通量损失。备件仍占用，等待复座。
 5. 09:40 旋到 45° 卡位后拍摄，同一屏距下中心保留，两个外围分量下降。
-6. 10:10 主管用同一卡位复拍，第一次外围亮度占比偏离；重拍后确认中心和外围表现一致。
-7. 10:20 归档见证结果，库存和灯体转入 `paired`。发现试装不可用时，签配前可退回那件实物。
+6. 10:10 主管用同一卡位复拍，排队等待分量评分。第一次复拍中心亮度偏离超过 15%，记为 `discrepancy`；不改签配。再次拍同一卡位，评分通过后记为 `confirmed`。
+7. 10:20 归档见证结果，库存和灯体转入 `paired`。发现试装不可用时，签配前可退回那件实物；退件后晚到的复拍记录归入 `discarded`，不会补签配。
 
 ## 分解与签配规则
 
 每条 12 位栅格按行展开为 81 点。先减去夹具暗电平并截为非负，将校准样本按总亮度归一化。scikit-learn NMF 以随机种子 36 拟合三个基向量，按各标志样本组的均值做余弦匹配，统一命名为核心、环晕和漏光。然后用非负最小二乘投影同灯两张图，输出三个分量占比以及相对重建误差。记录参考 ID、卡位角、底图及候选图，可复算。
 
-模型要求核心 2 格半径内的亮度保留至少 85%，整体重建相对误差不高于 0.22，重心偏离不超过 1.4 格。环晕或漏光至少下降 7.5 个百分点，另一项恶化不超过 2.5 个百分点。主管复拍在同一平面同一卡位进行，中心亮度差不超过 15%、外围比例差不超过 6 个百分点、重心差不超过 0.45 格。每次见证留档，差值超标时可以重新采样。
+模型要求核心 2 格半径内的亮度保留至少 85%，整体重建相对误差不高于 0.22，重心偏离不超过 1.4 格。环晕或漏光至少下降 7.5 个百分点，另一项恶化不超过 2.5 个百分点。
+
+复拍沿用该试装自身的参考基向量和底图，把复拍图单独投影到核心、环晕、漏光，再过同一套分量门槛；分量过关后再按外光和重心与已接受的试装图比较：中心亮度差不超过 15%、外围比例差不超过 6 个百分点、重心差不超过 0.45 格。一次复拍只由这两层判定——分量与光位——通过才签配。复拍与试装图一样排队评分，排队中的复拍不改动库存。差值超标时可以重新采样，底层判分失败的复拍会被丢弃且不阻止重拍。
+
+签配与退件都以试装状态为准，两者并发时先落账者生效：先签配则灯体和备件转入 `paired`，先退件则备件立即回到 `stock`，复拍记录随后到账时归入 `discarded`，灯体保持 `unpaired`。
 
 | 接口 | 用途 |
 |---|---|
@@ -58,10 +62,10 @@ curl -fsS "$ORIGIN/lamps" -H "Authorization: Bearer $TOKEN"
 | `POST /lamps/{id}/baselines`、`GET /baselines/{id}` | 固定同灯底图 |
 | `POST /lamps/{id}/fit-trials` | 检查座径和余深并预留备件 |
 | `POST /fit-trials/{id}/attempts`、`GET /fit-attempts/{id}` | 提交试装图并查看分量 |
-| `POST /fit-trials/{id}/witness` | 独立复拍及签配 |
+| `POST /fit-trials/{id}/witness`、`GET /witnesses/{id}` | 提交独立复拍并查分量、光位和签配结论 |
 | `POST /fit-trials/{id}/return`、`GET /fit-trials/{id}` | 退件、看见证和卡位历史 |
 
-角色定义和检查位于 `core/access.py`、`migrations/001_core.sql`、`scripts/seed_demo.py` 及路由。零件种类、灯体和库存状态见 `domain/contracts.py`、`domain/stock.py` 与 `migrations/010_optical_stock.sql`。卡位和拟合状态见 `domain/attempts.py`、`domain/trial_store.py`、`migrations/030_trial_inventory.sql`。分量命名见 `domain/nmf.py` 与 `migrations/020_bench_geometry.sql`。
+角色定义和检查位于 `core/access.py`、`migrations/001_core.sql`、`scripts/seed_demo.py` 及路由。零件种类、灯体和库存状态见 `domain/contracts.py`、`domain/stock.py` 与 `migrations/010_optical_stock.sql`。卡位和拟合状态见 `domain/attempts.py`、`domain/trial_store.py`、`migrations/030_trial_inventory.sql`。分量命名见 `domain/nmf.py` 与 `migrations/020_bench_geometry.sql`。复拍排队、分量与光位判定见 `domain/witness.py`、`domain/fit_policy.py` 与 `migrations/050_witness_queue.sql`。
 
 ## 技术栈
 

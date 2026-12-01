@@ -39,5 +39,6 @@ def project(model, pixels):
     return {
         "core_ratio": float(ratio[0]), "halo_ratio": float(ratio[1]), "leak_ratio": float(ratio[2]),
         "relative_error": float(residual / np.linalg.norm(sample)),
-        "central_flux": direct["central_flux"], "center_offset_cells": direct["center_offset_cells"],
+        "central_flux": direct["central_flux"], "outer_ratio": direct["outer_ratio"],
+        "center_offset_cells": direct["center_offset_cells"],
     }
